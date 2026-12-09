@@ -51,9 +51,7 @@ module.exports = {
         }),
         postcss({
             plugins: development ? [] : [
-                cssnano({
-                    preset: 'default', // Use the default CSSNano preset for minification
-                }),
+                cssnano(), // cssnano 10 runs its default preset without a preset option
             ],
             minimize: !development, // Skip CSS minification in watch mode
             inject: false, // Optional: if you want to extract the CSS to a separate file

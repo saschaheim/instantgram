@@ -1,6 +1,6 @@
 # <img width="280" height="48" src="apps/site/public/img/readme-wordmark-aligned.svg" alt="instantgram">
 
-[![Release](https://img.shields.io/badge/release-v2026.10.24-198754?style=for-the-badge)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v2026.12.09-198754?style=for-the-badge)](CHANGELOG.md)
 [![For Instagram](https://img.shields.io/badge/for-Instagram-E4405F?style=for-the-badge)](https://www.instagram.com/)
 [![Powered by Preact](https://img.shields.io/badge/UI-Preact-673AB8?style=for-the-badge)](https://preactjs.com/)
 [![Firefox Lite](https://img.shields.io/badge/Firefox-Lite-FF7139?style=for-the-badge)](https://saschaheim.github.io/instantgram/#firefox)
@@ -21,6 +21,20 @@ No extension. No separate app. No account hand-off. Open Instagram, click instan
 1. Drag the instantgram button into your browser's bookmarks bar.
 2. Open a supported post, reel, story or profile on `instagram.com`.
 3. Click the bookmark and download the media you want.
+
+## The 2026.12.09 Release
+
+Instagram changed its API again, which broke posts, reels, feed items and highlights for everyone ([#57](https://github.com/saschaheim/instantgram/issues/57)). Only stories kept working.
+
+- Posts, carousels, reels and feed items load again. Instagram's `i.instagram.com` media endpoint now answers with an error inside an HTTP 200 response, so Instantgram asks `www.instagram.com` instead.
+- Highlights load again. When the mobile endpoint returns an empty highlight, Instantgram now uses the same web GraphQL fallback as stories.
+- Includes [Kaique Gazola's fix (#56)](https://github.com/saschaheim/instantgram/pull/56): posts and reels opened at `/<username>/p/...` or `/<username>/reel/...` are recognized again.
+- Carousels open on the slide you are looking at. Instagram often reopens a post on the last viewed image or video, and Instantgram used to always start at the first one.
+- Post and reel IDs are now read with one shared URL pattern. This keeps Firefox Lite below the bookmarklet size limit at 65,385 characters.
+- Updated Preact, Astro, SWC, Rollup, Vitest, ESLint, cssnano, jsdom, Turbo and the other development dependencies. TypeScript stays on 6.0.3 because typescript-eslint does not support TypeScript 7 yet.
+- 136 tests pass, including new regression tests for the highlight fallback and the carousel index.
+
+To update, replace your bookmark from the [install page][1]. Firefox users should use **Firefox Lite**.
 
 ## The 2026.10.24 Release
 

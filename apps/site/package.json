@@ -1,6 +1,6 @@
 {
   "name": "@instantgram/site",
-  "version": "2026.10.24",
+  "version": "2026.12.09",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,10 +9,10 @@
     "lint": "set ASTRO_TELEMETRY_DISABLED=1 && astro check"
   },
   "dependencies": {
-    "astro": "^7.3.5"
+    "astro": "^7.4.14"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@astrojs/check": "^0.9.12",
     "@emnapi/core": "2.0.0-alpha.3",
     "@emnapi/runtime": "1.11.3",
     "typescript": "6.0.3"

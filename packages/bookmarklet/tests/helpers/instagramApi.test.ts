@@ -160,7 +160,7 @@ describe("fetchDataFromApi > getReelsMediaFromFeed", () => {
         setLocation("https://www.instagram.com/stories/skogan89/123456789/");
         await fetchDataFromApi({ type: "getReelsMediaFromFeed", id: null, isHighlight: false });
         expect(fetch).toHaveBeenCalledWith(
-            "https://i.instagram.com/api/v1/media/123456789/info/", expect.any(Object)
+            "https://www.instagram.com/api/v1/media/123456789/info/", expect.any(Object)
         );
         expect(fetch).toHaveBeenCalledTimes(1);
     });
@@ -234,7 +234,7 @@ describe("fetchDataFromApi > getReelsMediaFromFeed", () => {
         vi.stubGlobal("fetch", fetchMock);
 
         expect(await fetchDataFromApi({ type: "getReelsMediaFromFeed", id: "2000001", isHighlight: false })).toEqual(single);
-        expect(fetchMock.mock.calls[2][0]).toBe("https://i.instagram.com/api/v1/media/3000001/info/");
+        expect(fetchMock.mock.calls[2][0]).toBe("https://www.instagram.com/api/v1/media/3000001/info/");
     });
 
     it("builds a plain reel_ids query (no highlight prefix) when a user id is resolved", async () => {
@@ -289,6 +289,32 @@ describe("fetchDataFromApi > getReelsMediaFromFeed", () => {
 
         const [calledUrl] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
         expect(calledUrl).toContain("reel_ids=highlight%3A");
+    });
+
+    // Issue #57: the mobile endpoint answers highlights with an empty reel map
+    // too, so they need the same GraphQL fallback as stories.
+    it("falls back to the web app's GraphQL story query for an empty highlight", async () => {
+        setLocation("https://www.instagram.com/stories/highlights/554433/");
+        for (const content of ['"LSD",[],{"token":"lsd-value"}', '"DTSGInitialData",[],{"token":"dtsg-value"}']) {
+            const script = document.createElement("script");
+            script.type = "application/json";
+            script.textContent = content;
+            document.body.appendChild(script);
+        }
+        document.cookie = "csrftoken=csrf-value";
+        const reel = { data: { xdt_api__v1__feed__reels_media: { reels_media: [{ id: "highlight:554433", items: [{ taken_at: 1 }] }] } } };
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce({ ok: true, json: async () => ({ reels: {}, status: "ok" }) })
+            .mockResolvedValueOnce({ ok: true, json: async () => reel });
+        vi.stubGlobal("fetch", fetchMock);
+
+        const result = await fetchDataFromApi({ type: "getReelsMediaFromFeed", id: null, isHighlight: true });
+
+        expect(result?.reels_media?.[0]?.items).toHaveLength(1);
+        expect(fetchMock.mock.calls[0][0]).toBe("https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=highlight%3A554433");
+        const body = new URLSearchParams(fetchMock.mock.calls[1][1].body);
+        expect(JSON.parse(body.get("variables")!)).toMatchObject({ reel_ids_arr: ["highlight:554433"] });
+        document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     });
 });
 

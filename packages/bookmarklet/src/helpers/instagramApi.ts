@@ -9,7 +9,9 @@ import {
 
 const iApiV1Prefix = "https://i.instagram.com/api/v1/";
 const wwwPrefix = "https://www.instagram.com/";
-export const mediaInfoUrlPrefix = iApiV1Prefix+"media/";
+// The media info endpoint answers {"status":"fail"} with HTTP 200 on
+// i.instagram.com since December 2026 (#57); www.instagram.com still serves it.
+export const mediaInfoUrlPrefix = wwwPrefix+"api/v1/media/";
 
 const mediaIdCache: Map<string, string> = new Map();
 const shortcodeAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -41,30 +43,17 @@ export const findAppId = (): string | null =>
 
 export const findPostId = (articleNode: HTMLElement) => {
     const pathname = window.location.pathname;
-    const segments = pathname.split('/');
-    const normalizedPathId = pathname.startsWith("/reel/") || pathname.startsWith("/reels/")
-        ? normalizePostId(segments[2])
-        : pathname.startsWith(storiesPathPrefix)
-            ? segments[3]
-            : null;
-    if (normalizedPathId) {
-        return normalizedPathId;
+    const storyId = pathname.startsWith(storiesPathPrefix) && pathname.split('/')[3];
+    if (storyId) {
+        return storyId;
     }
 
-    const locationPostIdMatch = window.location.href.match(/instagram\.com\/(?:[\w.]+\/)?p\/([^/?#]+)/i);
-    if (locationPostIdMatch) {
-        return normalizePostId(locationPostIdMatch[1]);
-    }
-
-    const locationReelIdMatch = window.location.href.match(/instagram\.com\/(?:[\w.]+\/)?reels?\/([^/?#]+)/i);
-    if (locationReelIdMatch) {
-        return normalizePostId(locationReelIdMatch[1]);
-    }
-
+    // One pattern for the page path and the article's links: /p/, /reel/ and
+    // /reels/, optionally behind a /<username>/ segment.
     const postIdPattern = /^\/(?:[\w.]+\/)?(?:p|reels?)\/([^/?#]+)(?:[/?#]|$)/;
-    return normalizePostId(Array.from(articleNode.querySelectorAll("a[href]"))
+    return normalizePostId((pathname.match(postIdPattern) || Array.from(articleNode.querySelectorAll("a[href]"))
         .map(a => a.getAttribute("href")?.match(postIdPattern))
-        .find(match => match)?.[1] || null);
+        .find(Boolean))?.[1] || null);
 };
 
 export const shortcodeToMediaId = (shortcode: string): string | null => {
@@ -102,8 +91,8 @@ export async function findMediaId(postId: string) {
     return mediaIdCache.get(postId);
 }
 
-const reelsMediaUrl = (reelId: string, isHighlight = false) =>
-    iApiV1Prefix+"feed/reels_media/?reel_ids="+(isHighlight ? 'highlight%3A' : '')+reelId;
+const reelsMediaUrl = (reelId: string) =>
+    iApiV1Prefix+"feed/reels_media/?reel_ids="+encodeURIComponent(reelId);
 
 const hasReelItems = (response: InstagramMediaInfoResponse | null | undefined) =>
     !!response?.reels_media?.[0]?.items?.length;
@@ -114,10 +103,11 @@ const hasReelItems = (response: InstagramMediaInfoResponse | null | undefined) =
 const storyReelDocId = "28449850404637481";
 
 /**
- * Loads a user's story reel. The mobile reels_media endpoint now answers
- * {"reels":{},"status":"ok"} for some web sessions (captured 2026-10-17), so
- * an empty answer falls through to the web app's own GraphQL story query and
- * then to Instaloader's legacy query.
+ * Loads a user's story reel, or a highlight when reelId is "highlight:<id>".
+ * The mobile reels_media endpoint now answers {"reels":{},"status":"ok"} for
+ * some web sessions (captured 2026-10-17, for highlights too since December
+ * 2026, #57), so an empty answer falls through to the web app's own GraphQL
+ * story query and then to Instaloader's legacy query.
  */
 const fetchStoryReel = async (reelId: string, mediaId: string | undefined, appId: string): Promise<InstagramMediaInfoResponse | null> => {
     const mobile = await secureFetch(reelsMediaUrl(reelId), appId);
@@ -162,7 +152,12 @@ export const fetchDataFromApi = async (config: FetchDataConfig): Promise<Instagr
     const id = "id" in config ? config.id : undefined;
     const isHighlight = "isHighlight" in config ? config.isHighlight : false;
 
-    if (type === "getReelsMediaFromFeed" && !isHighlight) {
+    if (type === "getReelsMediaFromFeed" && isHighlight) {
+        const highlightId = window.location.pathname.match(/^\/stories\/highlights\/(\d+)/)?.[1];
+        return highlightId ? await fetchStoryReel("highlight:"+highlightId, undefined, appId) : null;
+    }
+
+    if (type === "getReelsMediaFromFeed") {
         // A story URL already identifies the media even when owner lookup
         // fails, and that single story's owner identifies the whole reel.
         const storyId = window.location.pathname.match(/^\/stories\/(?!highlights\/)[^/]+\/(\d+)\/?$/)?.[1];
@@ -174,14 +169,7 @@ export const fetchDataFromApi = async (config: FetchDataConfig): Promise<Instagr
         return reel || single || (id && singleUrl ? await secureFetch(singleUrl, appId) : null);
     }
 
-    const urlMap: Record<FetchRequestType, () => Promise<string | null> | string> = {
-        'getReelsMediaFromFeed': async () => {
-            const articleNode = "articleNode" in config ? config.articleNode : undefined;
-            const postId = articleNode ? findPostId(articleNode) : null;
-            const mediaId = id || (postId ? await findMediaId(postId) : null);
-            if (!mediaId) return null;
-            return reelsMediaUrl(mediaId, isHighlight);
-        },
+    const urlMap: Record<Exclude<FetchRequestType, "getReelsMediaFromFeed">, () => Promise<string | null> | string> = {
         'getMediaFromInfo': async () => {
             const articleNode = "articleNode" in config ? config.articleNode : undefined;
             if (!articleNode) return null;

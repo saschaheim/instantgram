@@ -22,8 +22,16 @@ export const resolveCurrentStoryIndex = (el: HTMLElement): number => {
         return 0;
     }
 
+    // Carousel posts can open on any slide (Instagram restores the last viewed
+    // one). The dot indicator marks the visible slide: aria-current="step" on
+    // feed buttons, the _acnf class on post-page/dialog dots (formerly found
+    // via their ._acvz._acnc._acng container).
+    const dot = el.querySelector("[aria-current=step],._acnf");
+    if (dot) {
+        return Array.from(dot.parentNode.children).indexOf(dot);
+    }
+
     const selectors = [
-        "._acvz._acnc._acng",
         "section header div",
         ".x1ned7t2.x78zum5",
         "section > div header > div",
@@ -32,11 +40,9 @@ export const resolveCurrentStoryIndex = (el: HTMLElement): number => {
     ];
 
     let slidesRoot: { children: Iterable<unknown> | ArrayLike<unknown> };
-    let matchedSelector = "";
     for (const selector of selectors) {
         slidesRoot = el.querySelector(selector);
         if (slidesRoot) {
-            matchedSelector = selector;
             break;
         }
     }
@@ -50,16 +56,7 @@ export const resolveCurrentStoryIndex = (el: HTMLElement): number => {
     for (let i = 0; i < slidesChildren.length; i++) {
         const allDivs = slidesChildren[i].querySelectorAll('div');
 
-        if (allDivs.length === 0) {
-            if (matchedSelector === "._acvz._acnc._acng") {
-                const classListLength = slidesChildren[i].classList.length;
-                if (classListLength > 1) {
-                    return i;
-                }
-            } else {
-                continue;
-            }
-        } else {
+        if (allDivs.length) {
             const spanElement = allDivs[0]?.parentNode?.parentNode?.parentNode?.parentNode?.parentNode?.children[1]?.querySelector('span');
             if (spanElement) {
                 return 0;

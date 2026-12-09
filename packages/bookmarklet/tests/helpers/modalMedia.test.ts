@@ -255,7 +255,7 @@ describe("generateModalBody", () => {
         expect(result.found).toBe(true);
         expect(result.slides).toHaveLength(1);
         expect(fetchMock).toHaveBeenCalledTimes(3);
-        expect(fetchMock.mock.calls[2][0]).toBe("https://i.instagram.com/api/v1/media/123456789/info/");
+        expect(fetchMock.mock.calls[2][0]).toBe("https://www.instagram.com/api/v1/media/123456789/info/");
     });
 
     // Captured 2026-10-16: the username feed answers {"spam":true,"status":"fail"}
@@ -276,7 +276,7 @@ describe("generateModalBody", () => {
         expect(result.found).toBe(true);
         expect(result.slides).toHaveLength(3);
         expect(fetchMock).toHaveBeenCalledTimes(4);
-        expect(fetchMock.mock.calls[2][0]).toBe("https://i.instagram.com/api/v1/media/123456789/info/");
+        expect(fetchMock.mock.calls[2][0]).toBe("https://www.instagram.com/api/v1/media/123456789/info/");
         expect(fetchMock.mock.calls[3][0]).toContain("feed/reels_media/?reel_ids=2000001");
     });
 

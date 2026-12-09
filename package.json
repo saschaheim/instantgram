@@ -13,6 +13,6 @@
     "test": "turbo run test"
   },
   "devDependencies": {
-    "turbo": "^2.11.7"
+    "turbo": "^2.11.14"
   }
 }
